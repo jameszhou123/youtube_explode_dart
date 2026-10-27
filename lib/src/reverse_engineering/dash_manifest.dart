@@ -103,7 +103,9 @@ class DashManifest {
   }
 
   List<_StreamInfo> parseMDP(xml.XmlDocument root) {
-    if (root.getAttribute('type') == 'dynamic') {
+    // The attribute is on the <MPD> element; the document itself has none,
+    // so asking the document never saw a live manifest.
+    if (root.rootElement.getAttribute('type') == 'dynamic') {
       return const [];
     }
 

@@ -19,7 +19,7 @@ dependencies:
   http_parser: ^4.0.0
   json_annotation: ^4.9.0
   meta: ^1.7.0
-  xml: ^6.1.0
+  xml: '>=6.1.0 <8.0.0'
   logging: ^1.2.0
   unicode: ^1.0.0
   crypto: ^3.0.7
