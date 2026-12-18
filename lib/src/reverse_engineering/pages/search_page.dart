@@ -44,7 +44,12 @@ class SearchPage extends YoutubePage<_InitialData> {
         'https://www.youtube.com/results?search_query=${Uri.encodeQueryComponent(queryString)}&sp=${filter.value}';
     return retry(httpClient, () async {
       final raw = await httpClient.getString(url);
-      return SearchPage.parse(raw, queryString);
+      final page = SearchPage.parse(raw, queryString);
+      // initialData is parsed lazily; touch it so a page served without
+      // ytInitialData is fetched again here instead of throwing later,
+      // outside retry().
+      page.initialData;
+      return page;
     });
     // ask for next page
   }

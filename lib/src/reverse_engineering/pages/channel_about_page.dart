@@ -41,7 +41,10 @@ class ChannelAboutPage extends YoutubePage<_InitialData> {
     return retry(httpClient, () async {
       final raw = await httpClient.getString(url);
       final result = ChannelAboutPage.parse(raw);
-
+      // initialData is parsed lazily; touch it so a page served without
+      // ytInitialData is fetched again here instead of throwing later,
+      // outside retry().
+      result.initialData;
       return result;
     });
   }
@@ -56,7 +59,10 @@ class ChannelAboutPage extends YoutubePage<_InitialData> {
     return retry(httpClient, () async {
       final raw = await httpClient.getString(url);
       final result = ChannelAboutPage.parse(raw);
-
+      // initialData is parsed lazily; touch it so a page served without
+      // ytInitialData is fetched again here instead of throwing later,
+      // outside retry().
+      result.initialData;
       return result;
     });
   }

@@ -14,7 +14,10 @@ import 'hls_manifest.dart';
 
 /// HttpClient wrapper for YouTube
 class YoutubeHttpClient extends http.BaseClient {
-  final http.Client _httpClient;
+  http.Client _httpClient;
+
+  /// True when this wrapper created [_httpClient] itself and may replace it.
+  final bool _ownsClient;
   static final _logger = Logger('YoutubeExplode.HttpClient');
 
   // Flag to interrupt receiving stream.
@@ -36,7 +39,8 @@ class YoutubeHttpClient extends http.BaseClient {
 
   /// Initialize an instance of [YoutubeHttpClient]
   YoutubeHttpClient([http.Client? httpClient])
-      : _httpClient = httpClient ?? http.Client();
+      : _httpClient = httpClient ?? http.Client(),
+        _ownsClient = httpClient == null;
 
   /// Throws if something is wrong with the response.
   void _validateResponse(http.BaseResponse response, int statusCode) {
@@ -359,6 +363,25 @@ class YoutubeHttpClient extends http.BaseClient {
     if (request is http.Request) {
       _logger.finer('Request body: ${request.body}');
     }
-    return _httpClient.send(request);
+    try {
+      return await _httpClient.send(request);
+    } on http.ClientException catch (e) {
+      // After a burst of requests YouTube can flag a kept-alive connection and
+      // answer every request on it with a redirect to the same URL plus a
+      // google_abuse parameter, until the redirect limit is hit. A new
+      // connection is answered normally (checked 2026-12-18), so drop the
+      // pool; callers' retry() then fetches again on a fresh connection.
+      if (_ownsClient && e.message.contains('Redirect limit exceeded')) {
+        _renewConnections();
+      }
+      rethrow;
+    }
+  }
+
+  void _renewConnections() {
+    final old = _httpClient;
+    _httpClient = http.Client();
+    // Let requests still running on the old pool finish before closing it.
+    Future.delayed(const Duration(seconds: 30), old.close);
   }
 }

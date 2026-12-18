@@ -50,6 +50,10 @@ class ChannelPage extends YoutubePage<_InitialData> {
       if (!result.isOk) {
         throw TransientFailureException('Channel page is broken');
       }
+      // initialData (banner, subscriber count) is parsed lazily; touch it so
+      // a page served without ytInitialData is fetched again here instead of
+      // throwing later, outside retry().
+      result.initialData;
       return result;
     });
   }
@@ -69,6 +73,10 @@ class ChannelPage extends YoutubePage<_InitialData> {
         if (!result.isOk) {
           throw TransientFailureException('Channel page is broken');
         }
+        // initialData (banner, subscriber count) is parsed lazily; touch it
+        // so a page served without ytInitialData is fetched again here
+        // instead of throwing later, outside retry().
+        result.initialData;
         return result;
       } on FatalFailureException catch (e) {
         if (e.statusCode != 404) {
@@ -95,6 +103,10 @@ class ChannelPage extends YoutubePage<_InitialData> {
         if (!result.isOk) {
           throw TransientFailureException('Channel page is broken');
         }
+        // initialData (banner, subscriber count) is parsed lazily; touch it
+        // so a page served without ytInitialData is fetched again here
+        // instead of throwing later, outside retry().
+        result.initialData;
         return result;
       } on FatalFailureException catch (e) {
         if (e.statusCode != 404) {
