@@ -46,7 +46,12 @@ class ChannelUploadPage extends YoutubePage<_InitialData> {
         'https://www.youtube.com/channel/$channelId/${type.name}?view=0&sort=$sorting&flow=grid';
     return retry(httpClient, () async {
       final raw = await httpClient.getString(url);
-      return ChannelUploadPage.parse(raw, channelId, type);
+      final page = ChannelUploadPage.parse(raw, channelId, type);
+      // initialData is parsed lazily; touch it here so a page served without
+      // ytInitialData throws inside retry() and is fetched again, instead of
+      // throwing later outside it.
+      page.initialData;
+      return page;
     });
   }
 

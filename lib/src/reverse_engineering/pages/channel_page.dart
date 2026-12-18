@@ -107,8 +107,6 @@ class ChannelPage extends YoutubePage<_InitialData> {
 }
 
 class _InitialData extends InitialData {
-  static final RegExp _subCountExp = RegExp(r'(\d+(?:\.\d+)?)(K|M|\s)');
-
   _InitialData(super.root);
 
   /// Text parts of the 2026 `pageHeaderViewModel` metadata rows
@@ -125,42 +123,36 @@ class _InitialData extends InitialData {
         .nonNulls;
   }
 
+  /// Accessibility labels of the same metadata parts. Since 2026-12 the
+  /// visible text is icon-separated numbers ("5.22M2K") and only the label
+  /// still says what they are ("5.22 million subscribers, 2K videos").
+  Iterable<String> _pageHeaderMetadataLabels() {
+    final rows = root.getJson<List<dynamic>>(
+            'header/pageHeaderRenderer/content/pageHeaderViewModel/metadata/contentMetadataViewModel/metadataRows') ??
+        const [];
+    return rows
+        .expand((r) =>
+            (r as JsonMap?)?.getJson<List<dynamic>>('metadataParts') ??
+            const [])
+        .map((p) => (p as JsonMap?)?.getJson<String>('accessibilityLabel'))
+        .nonNulls;
+  }
+
   int? get subscribersCount {
     final renderer = root.getJson<JsonMap>('header/c4TabbedHeaderRenderer');
     var subText = renderer?.getJson<String>('subscriberCountText/simpleText');
     // As of 2026 the channel header is a pageHeaderViewModel; the count lives
-    // in its metadata rows as a text part like "5.21M subscribers".
+    // in its metadata rows, first as a text part like "5.21M subscribers",
+    // since 2026-12 only in the part's accessibility label.
     subText ??= _pageHeaderMetadataParts()
+        .firstWhereOrNull((t) => t.contains('subscriber'));
+    subText ??= _pageHeaderMetadataLabels()
+        .expand((l) => l.split(','))
         .firstWhereOrNull((t) => t.contains('subscriber'));
     if (subText == null) {
       return null;
     }
-    final match = _subCountExp.firstMatch(subText);
-    if (match == null) {
-      return null;
-    }
-    if (match.groupCount != 2) {
-      return null;
-    }
-
-    final count = double.tryParse(match.group(1) ?? '');
-    if (count == null) {
-      return null;
-    }
-
-    final multiplierText = match.group(2);
-    if (multiplierText == null) {
-      return null;
-    }
-
-    var multiplier = 1;
-    if (multiplierText == 'K') {
-      multiplier = 1000;
-    } else if (multiplierText == 'M') {
-      multiplier = 1000000;
-    }
-
-    return (count * multiplier).toInt();
+    return parseSubscriberCount(subText);
   }
 
   String? get bannerUrl => (root
@@ -169,4 +161,26 @@ class _InitialData extends InitialData {
           )
           ?.first as JsonMap?)
       ?.getT<String>('url');
+}
+
+final RegExp _subCountExp = RegExp(
+  r'(\d+(?:,\d{3})*(?:\.\d+)?)\s*(K|M|B|thousand|million|billion)?\b',
+  caseSensitive: false,
+);
+
+/// Parses "5.22M subscribers", "5.22 million subscribers", "15.8K",
+/// "1.2 billion" or "1,234 subscribers" (pages are fetched with hl=en, so a
+/// comma only groups thousands) into a count. Null when no number.
+int? parseSubscriberCount(String text) {
+  final match = _subCountExp.firstMatch(text);
+  if (match == null) return null;
+  final count = double.tryParse(match.group(1)!.replaceAll(',', ''));
+  if (count == null) return null;
+  final multiplier = switch (match.group(2)?.toLowerCase()) {
+    'k' || 'thousand' => 1000,
+    'm' || 'million' => 1000000,
+    'b' || 'billion' => 1000000000,
+    _ => 1,
+  };
+  return (count * multiplier).round();
 }
